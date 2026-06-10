@@ -1,0 +1,1356 @@
+<script>
+// Global variables
+let currentSection = 'survey';
+let currentCertificateData = null;
+let surveyData = null;
+let dashboardData = null;
+let currentDashboardTab = 'instructor';
+let dashboardCharts = {};
+
+// Document ready
+document.addEventListener('DOMContentLoaded', function() {
+    initializeApp();
+    initializeFormHandlers();
+    initializeRatingButtons();
+    initializeRadioCards();
+    initializeFormValidation();
+    updateProgress();
+});
+
+// Initialize application
+function initializeApp() {
+    showSurveySection();
+    console.log('✅ ระบบแบบประเมินโรงเรียนจอมทอง เริ่มต้นเรียบร้อย');
+}
+
+// Section navigation functions
+function showSurveySection() {
+    hideAllSections();
+    document.getElementById('surveySection').classList.remove('hidden');
+    updateNavigation('survey');
+    updateMobileMenuTitle('แบบประเมิน');
+    currentSection = 'survey';
+}
+
+function showSearchSection() {
+    hideAllSections();
+    document.getElementById('searchSection').classList.remove('hidden');
+    updateNavigation('search');
+    updateMobileMenuTitle('ค้นหาเกียรติบัตร');
+    currentSection = 'search';
+    performSearch();
+}
+
+function showDashboardSection() {
+    hideAllSections();
+    document.getElementById('dashboardSection').classList.remove('hidden');
+    updateNavigation('dashboard');
+    updateMobileMenuTitle('สรุปผล');
+    currentSection = 'dashboard';
+    loadDashboard();
+}
+
+function hideAllSections() {
+    document.querySelectorAll('.section').forEach(section => {
+        section.classList.add('hidden');
+    });
+}
+
+function updateNavigation(activeSection) {
+    // Update desktop navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    const navButtons = document.querySelectorAll('.nav-btn');
+    if (activeSection === 'survey') navButtons[0].classList.add('active');
+    if (activeSection === 'search') navButtons[1].classList.add('active');
+    if (activeSection === 'dashboard') navButtons[2].classList.add('active');
+
+    // Update mobile navigation
+    document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    const mobileNavButtons = document.querySelectorAll('.mobile-nav-btn');
+    if (activeSection === 'survey') mobileNavButtons[0].classList.add('active');
+    if (activeSection === 'search') mobileNavButtons[1].classList.add('active');
+    if (activeSection === 'dashboard') mobileNavButtons[2].classList.add('active');
+}
+
+// Mobile menu functions
+function toggleMobileMenu() {
+    const menu = document.getElementById('mobileMenu');
+    const hamburgerBtn = document.getElementById('hamburgerBtn');
+
+    if (menu.classList.contains('hidden')) {
+        menu.classList.remove('hidden');
+        hamburgerBtn.querySelector('i').classList.remove('fa-bars');
+        hamburgerBtn.querySelector('i').classList.add('fa-times');
+    } else {
+        menu.classList.add('hidden');
+        hamburgerBtn.querySelector('i').classList.remove('fa-times');
+        hamburgerBtn.querySelector('i').classList.add('fa-bars');
+    }
+}
+
+function updateMobileMenuTitle() {
+    const titleElement = document.getElementById('mobileMenuTitle');
+    if (titleElement) {
+        titleElement.textContent = "เมนู";
+    }
+}
+
+// Initialize rating buttons
+function initializeRatingButtons() {
+    document.querySelectorAll('.rating-buttons').forEach(group => {
+        const fieldName = group.getAttribute('data-name');
+        const hiddenInput = document.querySelector(`input[name="${fieldName}"]`);
+        const buttons = group.querySelectorAll('.rating-btn');
+
+        buttons.forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const value = this.getAttribute('data-value');
+
+                // Remove active from all buttons in this group and add inactive
+                buttons.forEach(b => {
+                    b.classList.remove('active');
+                    b.classList.add('inactive');
+                });
+
+                // Add active to clicked button and remove inactive
+                this.classList.add('active');
+                this.classList.remove('inactive');
+
+                // Set hidden input value
+                if (hiddenInput) {
+                    hiddenInput.value = value;
+                }
+
+                // Update progress
+                updateProgress();
+            });
+        });
+    });
+}
+
+// Initialize radio card buttons
+function initializeRadioCards() {
+    document.querySelectorAll('.radio-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            e.preventDefault();
+
+            const input = this.querySelector('input[type="radio"]');
+            if (input) {
+                // Set checked
+                input.checked = true;
+
+                // Remove active class from all siblings and add inactive
+                const parent = this.parentElement;
+                parent.querySelectorAll('.radio-card').forEach(c => {
+                    c.classList.remove('active');
+                    c.classList.add('inactive');
+                });
+
+                // Add active class to this card and remove inactive
+                this.classList.add('active');
+                this.classList.remove('inactive');
+
+                // Update progress
+                updateProgress();
+
+                console.log(`✅ Selected ${input.name}: ${input.value}`);
+            }
+        });
+
+        // Check if already checked on load
+        const input = card.querySelector('input[type="radio"]');
+        if (input && input.checked) {
+            card.classList.add('active');
+        }
+    });
+}
+
+// Update progress bar (disabled)
+function updateProgress() {
+    // Progress bar removed from UI
+    return;
+}
+
+// Form input listeners for progress update
+document.addEventListener('input', function(e) {
+    if (e.target.closest('#surveyForm')) {
+        updateProgress();
+    }
+});
+
+// Initialize form handlers
+function initializeFormHandlers() {
+    const form = document.getElementById('surveyForm');
+    if (form) {
+        form.addEventListener('submit', handleSurveySubmit);
+    }
+}
+
+// Initialize form validation
+function initializeFormValidation() {
+    const fullNameInput = document.getElementById('fullName');
+    const emailInput = document.getElementById('email');
+
+    if (fullNameInput) {
+        fullNameInput.addEventListener('blur', function() {
+            validateFullName(this);
+        });
+
+        fullNameInput.addEventListener('input', function() {
+            if (this.classList.contains('error-input')) {
+                validateFullName(this);
+            }
+        });
+    }
+
+    if (emailInput) {
+        emailInput.addEventListener('blur', function() {
+            validateEmail(this);
+        });
+
+        emailInput.addEventListener('input', function() {
+            if (this.classList.contains('error-input')) {
+                validateEmail(this);
+            }
+        });
+    }
+}
+
+function validateFullName(input) {
+    const error = document.getElementById('fullNameError');
+    const value = input.value.trim();
+
+    // รายการคำนำหน้าชื่อที่อนุญาต
+    const allowedPrefixes = [
+        'นาย', 'นาง', 'นางสาว', 'น.ส.',
+        'ว่าที่ร้อยตรี', 'ว่าที่ร้อยโท', 'ว่าที่ร้อยเอก',
+        'เด็กชาย', 'เด็กหญิง', 'ด.ช.', 'ด.ญ.',
+        'ร.ต.', 'ร.ท.', 'ร.อ.', 'พ.ต.', 'พ.ท.', 'พ.อ.'
+    ];
+
+    if (value === '') {
+        input.classList.add('error-input');
+        error.textContent = 'กรุณากรอกชื่อ-นามสกุล';
+        error.classList.remove('hidden');
+        return false;
+    } else if (value.length < 3) {
+        input.classList.add('error-input');
+        error.textContent = 'กรุณากรอกชื่อ-นามสกุลอย่างน้อย 3 ตัวอักษร';
+        error.classList.remove('hidden');
+        return false;
+    } else {
+        // ตรวจสอบว่ามีคำนำหน้าชื่อหรือไม่
+        const hasPrefix = allowedPrefixes.some(prefix =>
+            value.toLowerCase().startsWith(prefix.toLowerCase())
+        );
+
+        if (!hasPrefix) {
+            input.classList.add('error-input');
+            error.textContent = 'กรุณาใส่คำนำหน้าชื่อ (นาย, นาง, นางสาว, น.ส., ว่าที่ร้อยตรี, เด็กชาย, เด็กหญิง, ด.ช., ด.ญ. ฯลฯ)';
+            error.classList.remove('hidden');
+            return false;
+        }
+
+        input.classList.remove('error-input');
+        input.classList.add('success-input');
+        error.classList.add('hidden');
+        return true;
+    }
+}
+
+function validateEmail(input) {
+    const error = document.getElementById('emailError');
+    const value = input.value.trim();
+    const emailRegex = /^[^\s@]+@chomthong\.ac\.th$/i;
+
+    if (value === '') {
+        input.classList.add('error-input');
+        error.textContent = 'กรุณากรอกอีเมล์';
+        error.classList.remove('hidden');
+        return false;
+    } else if (!emailRegex.test(value)) {
+        input.classList.add('error-input');
+        error.textContent = 'กรุณาใช้อีเมล์ @chomthong.ac.th เท่านั้น';
+        error.classList.remove('hidden');
+        return false;
+    } else {
+        input.classList.remove('error-input');
+        input.classList.add('success-input');
+        error.classList.add('hidden');
+        return true;
+    }
+}
+
+// Handle survey form submission
+let isSubmitting = false;
+async function handleSurveySubmit(e) {
+    e.preventDefault();
+
+    // ป้องกันกดส่งซ้ำ
+    if (isSubmitting) {
+        showToast('warning', 'กำลังประมวลผลอยู่ กรุณารอสักครู่...');
+        return;
+    }
+
+    const form = e.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    // Validate form before submit
+    const fullNameInput = document.getElementById('fullName');
+    const emailInput = document.getElementById('email');
+
+    const isFullNameValid = validateFullName(fullNameInput);
+    const isEmailValid = validateEmail(emailInput);
+
+    if (!isFullNameValid || !isEmailValid) {
+        showToast('warning', 'กรุณาตรวจสอบข้อมูลให้ถูกต้อง');
+
+        // Scroll to first error
+        if (!isFullNameValid) {
+            fullNameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (!isEmailValid) {
+            emailInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return;
+    }
+
+    const formData = new FormData(form);
+
+    // Collect all form data
+    const data = {
+        fullName: formData.get('fullName'),
+        email: formData.get('email'),
+        gender: formData.get('gender'),
+        position: formData.get('position'),
+        
+        // ด้านวิทยากร (6 ข้อ)
+        speaker_1: formData.get('speaker_1'),
+        speaker_2: formData.get('speaker_2'),
+        speaker_3: formData.get('speaker_3'),
+        speaker_4: formData.get('speaker_4'),
+        speaker_5: formData.get('speaker_5'),
+        speaker_6: formData.get('speaker_6'),
+
+        // ด้านเนื้อหาของโครงการ/หลักสูตร (7 ข้อ)
+        content_1: formData.get('content_1'),
+        content_2: formData.get('content_2'),
+        content_3: formData.get('content_3'),
+        content_4: formData.get('content_4'),
+        content_5: formData.get('content_5'),
+        content_6: formData.get('content_6'),
+        content_7: formData.get('content_7'),
+        
+        // ด้านสถานที่ (4 ข้อ)
+        venue_1: formData.get('venue_1'),
+        venue_2: formData.get('venue_2'),
+        venue_3: formData.get('venue_3'),
+        venue_4: formData.get('venue_4'),
+
+        suggestion: formData.get('suggestion') || ''
+    };
+
+    // Validate required fields
+    const requiredFields = ['fullName', 'email', 'gender', 'position'];
+    
+    // วิทยากร (6 ข้อ)
+    for (let i = 1; i <= 6; i++) requiredFields.push(`speaker_${i}`);
+    // เนื้อหาของโครงการ/หลักสูตร (7 ข้อ)
+    for (let i = 1; i <= 7; i++) requiredFields.push(`content_${i}`);
+    // สถานที่ (4 ข้อ)
+    for (let i = 1; i <= 4; i++) requiredFields.push(`venue_${i}`);
+
+    let missingFields = [];
+    for (const field of requiredFields) {
+        if (!data[field] || data[field] === '') {
+            missingFields.push(field);
+        }
+    }
+
+    if (missingFields.length > 0) {
+        showToast('error', 'กรุณากรอกข้อมูลให้ครบถ้วนทุกข้อ (โปรดเลื่อนลงเพื่อดูฟิลด์ที่ยังไม่ได้กรอก)');
+
+        // Scroll to first missing field
+        const firstMissingElement = form.querySelector(`[name="${missingFields[0]}"]`);
+        if (firstMissingElement) {
+            firstMissingElement.closest('.rating-group, .form-group')
+                .scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return;
+    }
+
+    console.log('📤 Submitting survey data:', data);
+
+    // ล็อคการส่ง
+    isSubmitting = true;
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = '0.6';
+        submitBtn.style.cursor = 'not-allowed';
+    }
+
+    // Show loading
+    showLoading('กำลังส่งแบบประเมิน', 'กรุณารอสักครู่...');
+
+    try {
+        // Submit survey
+        const surveyResult = await callGoogleScript('submitSurvey', data);
+
+        if (surveyResult.success) {
+            hideLoading();
+            showToast('success', 'ส่งแบบประเมินสำเร็จ! กำลังสร้างเกียรติบัตร...');
+
+            // Create certificate
+            showLoading('กำลังสร้างเกียรติบัตร', 'กรุณารอประมาณ 10-15 วินาที...');
+
+            const certData = {
+                fullName: data.fullName,
+                email: data.email,
+                position: data.position,
+                surveyRowId: surveyResult.surveyRowId
+            };
+
+            const certResult = await callGoogleScript('createCertificateAfterSurvey', certData);
+
+            hideLoading();
+
+            if (certResult.success) {
+                currentCertificateData = certResult;
+                showCertificateModal(certResult);
+                form.reset();
+                updateProgress();
+            } else {
+                showToast('error', 'เกิดข้อผิดพลาด: ' + certResult.message);
+            }
+        } else {
+            hideLoading();
+            showToast('error', 'เกิดข้อผิดพลาด: ' + surveyResult.message);
+        }
+    } catch (error) {
+        hideLoading();
+        console.error('❌ Error:', error);
+        showToast('error', 'เกิดข้อผิดพลาดในการส่งแบบประเมิน: ' + error.message);
+    } finally {
+        // ปลดล็อคการส่ง
+        isSubmitting = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '1';
+            submitBtn.style.cursor = 'pointer';
+        }
+    }
+}
+
+// Call Google Apps Script function
+function callGoogleScript(functionName, params) {
+    return new Promise((resolve, reject) => {
+        google.script.run
+            .withSuccessHandler(response => {
+                try {
+                    const result = typeof response === 'string' ? JSON.parse(response) : response;
+                    console.log(`✅ ${functionName} response:`, result);
+                    resolve(result);
+                } catch (error) {
+                    console.error(`❌ ${functionName} parse error:`, error);
+                    reject(error);
+                }
+            })
+            .withFailureHandler(error => {
+                console.error(`❌ ${functionName} error:`, error);
+                reject(error);
+            })
+            [functionName](params);
+    });
+}
+
+// Show certificate modal
+function showCertificateModal(data) {
+    const modal = document.getElementById('certificateModal');
+    const certNumber = document.getElementById('certificateNumber');
+
+    certNumber.textContent = `เลขที่เกียรติบัตร: ${data.certificateNumber}`;
+    modal.classList.remove('hidden');
+}
+
+function closeCertificateModal() {
+    document.getElementById('certificateModal').classList.add('hidden');
+    currentCertificateData = null;
+
+    // เคลียร์ฟอร์มทั้งหมด
+    const form = document.getElementById('surveyForm');
+    if (form) {
+        form.reset();
+
+        // ลบ class active และ inactive จาก Radio Cards ทั้งหมด และ uncheck radio
+        document.querySelectorAll('.radio-card').forEach(card => {
+            card.classList.remove('active', 'inactive');
+            const radio = card.querySelector('input[type="radio"]');
+            if (radio) {
+                radio.checked = false;
+            }
+        });
+
+        // ลบ class active และ inactive จาก Rating Buttons ทั้งหมด
+        document.querySelectorAll('.rating-btn').forEach(btn => {
+            btn.classList.remove('active', 'inactive');
+        });
+
+        // เคลียร์ค่า hidden inputs สำหรับ rating
+        document.querySelectorAll('.rating-buttons').forEach(group => {
+            const fieldName = group.getAttribute('data-name');
+            const hiddenInput = document.querySelector(`input[name="${fieldName}"]`);
+            if (hiddenInput) {
+                hiddenInput.value = '';
+            }
+        });
+
+        // ลบ class success-input/error-input จาก input fields
+        document.querySelectorAll('.success-input, .error-input').forEach(input => {
+            input.classList.remove('success-input', 'error-input');
+        });
+
+        // ซ่อน error messages ทั้งหมด
+        document.querySelectorAll('.error-message').forEach(error => {
+            error.classList.add('hidden');
+        });
+
+        // อัพเดท progress bar ให้เป็น 0%
+        updateProgress();
+    }
+}
+
+function openCertificateFile() {
+    if (currentCertificateData && currentCertificateData.fileUrl) {
+        window.open(currentCertificateData.fileUrl, '_blank');
+    }
+}
+
+function renderSearchTableSkeleton(rows = 4) {
+    return Array.from({ length: rows }, () => `
+        <tr style="background-color: #ffffff !important;">
+            <td class="px-6 py-4"><div class="skeleton-line w-24"></div></td>
+            <td class="px-6 py-4">
+                <div class="skeleton-line w-40 mb-2"></div>
+                <div class="skeleton-line w-56 opacity-80"></div>
+            </td>
+            <td class="px-6 py-4 hidden md:table-cell"><div class="skeleton-line w-16 mx-auto"></div></td>
+            <td class="px-6 py-4 hidden lg:table-cell"><div class="skeleton-line w-24"></div></td>
+            <td class="px-6 py-4"><div class="skeleton-line w-28 mx-auto"></div></td>
+        </tr>
+    `).join('');
+}
+
+function renderSearchCardSkeleton(cards = 3) {
+    return Array.from({ length: cards }, () => `
+        <div class="skeleton-card space-y-4">
+            <div class="skeleton-line w-28"></div>
+            <div class="skeleton-line w-44"></div>
+            <div class="skeleton-line w-full"></div>
+            <div class="skeleton-line w-32"></div>
+        </div>
+    `).join('');
+}
+
+function renderDashboardSkeleton() {
+    return `
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            ${Array.from({ length: 4 }, () => `
+                <div class="skeleton-card">
+                    <div class="skeleton-line w-24 mb-4"></div>
+                    <div class="skeleton-line w-16 h-7 mb-2"></div>
+                    <div class="skeleton-line w-20"></div>
+                </div>
+            `).join('')}
+        </div>
+        <div class="skeleton-card mb-6">
+            <div class="flex flex-wrap gap-3">
+                ${Array.from({ length: 5 }, () => '<div class="skeleton-line w-32 h-10"></div>').join('')}
+            </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            ${Array.from({ length: 4 }, () => `
+                <div class="skeleton-card">
+                    <div class="skeleton-line w-3/4 mb-5"></div>
+                    <div class="skeleton-block w-44 h-44 rounded-full mx-auto mb-5"></div>
+                    <div class="flex flex-wrap justify-center gap-2">
+                        ${Array.from({ length: 5 }, () => '<div class="skeleton-line w-24"></div>').join('')}
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+// Search certificates
+async function performSearch() {
+    const searchName = document.getElementById('searchName').value;
+    // const filterClassLevel = document.getElementById('filterClassLevel').value; // Removed filter
+    const filterClassLevel = "ทั้งหมด"; // Default to "ทั้งหมด"
+
+    console.log('🔍 Searching:', { searchName });
+
+    const resultsContainer = document.getElementById('searchResults');
+    const tableBody = document.getElementById('searchTableBody');
+    const cardContainer = document.getElementById('searchCardContainer');
+    const noResults = document.getElementById('noResults');
+
+    // ซ่อน no results
+    noResults.classList.add('hidden');
+
+    // แสดง skeleton ระหว่างโหลดข้อมูล
+    resultsContainer.classList.remove('hidden');
+    tableBody.innerHTML = renderSearchTableSkeleton();
+    if (cardContainer) {
+        cardContainer.innerHTML = renderSearchCardSkeleton();
+    }
+
+    try {
+        const result = await callGoogleScript('searchCertificates', {
+            searchName: searchName,
+            filterClassLevel: filterClassLevel
+        });
+
+        if (result.success) {
+            displaySearchResults(result.data);
+        } else {
+            resultsContainer.classList.add('hidden');
+            noResults.classList.remove('hidden');
+            noResults.innerHTML = `
+                <i class="fas fa-exclamation-triangle text-yellow-500 text-6xl mb-4"></i>
+                <p class="text-gray-800 font-semibold text-xl">${result.message || 'เกิดข้อผิดพลาดในการค้นหา'}</p>
+            `;
+        }
+    } catch (error) {
+        console.error('Search error:', error);
+
+        resultsContainer.classList.add('hidden');
+        noResults.classList.remove('hidden');
+        noResults.innerHTML = `
+            <i class="fas fa-times-circle text-red-500 text-6xl mb-4"></i>
+            <p class="text-gray-900 font-semibold text-xl mb-2">เกิดข้อผิดพลาดในการค้นหา</p>
+            <p class="text-gray-800 text-sm">${error.message || 'โปรดลองใหม่อีกครั้ง'}</p>
+        `;
+    }
+}
+
+function displaySearchResults(data) {
+    const resultsContainer = document.getElementById('searchResults');
+    const tableBody = document.getElementById('searchTableBody');
+    const cardContainer = document.getElementById('searchCardContainer');
+    const noResults = document.getElementById('noResults');
+    const resultCount = document.getElementById('resultCount');
+
+    if (data.length === 0) {
+        // แสดงตารางพร้อมข้อความไม่พบข้อมูล
+        resultsContainer.classList.remove('hidden');
+        noResults.classList.add('hidden');
+        resultCount.textContent = 0;
+
+        tableBody.innerHTML = `
+            <tr style="background-color: #ffffff !important;">
+                <td colspan="5" class="px-6 py-16 text-center" style="background-color: #ffffff !important;">
+                    <i class="fas fa-search text-orange-400 text-5xl mb-4"></i>
+                    <p class="text-orange-900 font-bold text-lg">ไม่พบเกียรติบัตรที่ค้นหา</p>
+                    <p class="text-orange-700 font-medium text-sm mt-2">ลองค้นหาด้วยชื่ออื่นหรือเปลี่ยนตัวกรอง</p>
+                </td>
+            </tr>
+        `;
+        if (cardContainer) {
+            cardContainer.innerHTML = `
+                <div class="bg-white rounded-xl shadow border border-orange-200 p-6 text-center">
+                    <i class="fas fa-search text-orange-400 text-4xl mb-3"></i>
+                    <p class="text-gray-900 font-semibold mb-1">ไม่พบเกียรติบัตรที่ค้นหา</p>
+                    <p class="text-gray-800 text-sm">ลองค้นหาด้วยชื่ออื่นหรือเปลี่ยนตัวกรอง</p>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    resultsContainer.classList.remove('hidden');
+    noResults.classList.add('hidden');
+    resultCount.textContent = data.length;
+
+    tableBody.innerHTML = data.map((cert, index) => `
+        <tr style="background-color: #ffffff !important;" onmouseover="this.style.backgroundColor='#ffedd5'" onmouseout="this.style.backgroundColor='#ffffff'">
+            <td class="px-6 py-4 whitespace-nowrap">
+                <span class="font-mono text-sm text-amber-700 font-semibold">${cert.certificateNumber}</span>
+            </td>
+            <td class="px-6 py-4">
+                <div class="text-sm font-semibold text-gray-900">${cert.fullName}</div>
+                <div class="text-xs text-orange-600">${cert.email}</div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap hidden md:table-cell">
+                ${cert.classLevel ? `<span class="text-xs text-gray-600 block text-center">${cert.classLevel}</span>` : '-'}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap hidden lg:table-cell">
+                ${getEmailStatusBadge(cert.emailStatus)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-center">
+                <button
+                    onclick="window.open('https://drive.google.com/file/d/${cert.fileId}/view', '_blank')"
+                    class="inline-flex items-center px-3 py-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white text-sm font-medium rounded-lg transition-all duration-300 shadow-md hover:shadow-lg"
+                    title="เปิดไฟล์เกียรติบัตร"
+                >
+                    <i class="fas fa-download mr-2"></i>ดาวน์โหลด
+                </button>
+            </td>
+        </tr>
+    `).join('');
+
+    if (cardContainer) {
+        cardContainer.innerHTML = data.map(cert => {
+            const emailStatusBadge = getEmailStatusBadge(cert.emailStatus);
+            const displayClass = cert.classLevel ? `<div class="text-xs text-gray-500 mt-1">${cert.classLevel}</div>` : '';
+            return `
+                <div class="bg-white rounded-xl shadow border border-orange-200 p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-xs uppercase tracking-wide text-orange-700 font-semibold">เลขที่เกียรติบัตร</p>
+                            <p class="font-mono text-lg font-bold text-amber-600">${cert.certificateNumber}</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 text-sm">
+                        <div>
+                            <p class="font-bold text-gray-900">${cert.fullName}</p>
+                            <p class="text-orange-600 font-medium text-xs break-all">${cert.email}</p>
+                        </div>
+                        ${displayClass ? `<div class="flex flex-wrap items-center gap-2 text-xs">${displayClass}</div>` : ''}
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="uppercase tracking-wide text-orange-700 font-bold">สถานะการส่งเมล์</span>
+                            <i class="fas fa-paper-plane text-orange-600"></i>
+                            <div>${emailStatusBadge}</div>
+                        </div>
+                        <button
+                            onclick="window.open('https://drive.google.com/file/d/${cert.fileId}/view', '_blank')"
+                            class="w-full inline-flex items-center justify-center px-3 py-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-700 text-white text-sm font-medium rounded-lg transition-all duration-300 shadow-md hover:shadow-lg"
+                            title="เปิดไฟล์เกียรติบัตร"
+                        >
+                            <i class="fas fa-download mr-2"></i>ดาวน์โหลดเกียรติบัตร
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+function getEmailStatusBadge(status) {
+    const value = (status || 'ไม่ทราบ').trim();
+    let classes = 'bg-orange-100 text-orange-800';
+    let icon = 'fa-question-circle';
+
+    if (value === 'ส่งแล้ว') {
+        classes = 'bg-amber-100 text-orange-800';
+        icon = 'fa-check-circle';
+    } else if (value === 'รอส่ง') {
+        classes = 'bg-yellow-100 text-yellow-700';
+        icon = 'fa-hourglass-half';
+    } else if (value === 'ส่งไม่สำเร็จ') {
+        classes = 'bg-red-100 text-red-700';
+        icon = 'fa-exclamation-circle';
+    }
+
+    return `
+        <span class="inline-flex items-center px-3 py-1 text-xs font-semibold rounded-full ${classes}">
+            <i class="fas ${icon} mr-1"></i>${value}
+        </span>
+    `.trim();
+}
+
+// Dashboard functions
+async function loadDashboard() {
+    const contentDiv = document.getElementById('dashboardContent');
+    contentDiv.innerHTML = renderDashboardSkeleton();
+
+    try {
+        const result = await callGoogleScript('getSurveyDashboard', {});
+
+        if (result.success) {
+            dashboardData = result.data;
+            renderDashboard(result.data);
+        } else {
+            contentDiv.innerHTML = `
+                <div class="text-center py-16">
+                    <i class="fas fa-exclamation-triangle text-yellow-500 text-6xl mb-4"></i>
+                    <p class="text-gray-900 font-semibold text-lg mb-4">${result.message}</p>
+                    <button
+                        onclick="loadDashboard()"
+                        class="btn-primary px-6 py-3 rounded-lg font-semibold"
+                    >
+                        <i class="fas fa-redo mr-2"></i>โหลดใหม่
+                    </button>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('Dashboard error:', error);
+        contentDiv.innerHTML = `
+            <div class="text-center py-16">
+                <i class="fas fa-times-circle text-red-500 text-6xl mb-4"></i>
+                <p class="text-gray-900 font-semibold text-lg mb-4">เกิดข้อผิดพลาดในการโหลดข้อมูล</p>
+                <button
+                    onclick="loadDashboard()"
+                    class="btn-primary px-6 py-3 rounded-lg font-semibold"
+                >
+                    <i class="fas fa-redo mr-2"></i>ลองอีกครั้ง
+                </button>
+            </div>
+        `;
+    }
+}
+
+function renderDashboard(data) {
+    const contentDiv = document.getElementById('dashboardContent');
+
+    const html = `
+        <!-- สถิติรวม -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-gradient-to-br from-orange-600 to-orange-800 rounded-xl p-5 text-white shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-orange-100 text-xs font-medium">จำนวนผู้ตอบ</p>
+                        <p class="text-2xl font-bold mt-1">${data.totalResponses}</p>
+                    </div>
+                    <i class="fas fa-users text-3xl text-orange-200"></i>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-orange-600 to-amber-600 rounded-xl p-5 text-white shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-orange-100 text-xs font-medium">ด้านวิทยากร</p>
+                        <p class="text-2xl font-bold mt-1">${data.speaker.overall.mean}</p>
+                        <p class="text-xs text-orange-100 mt-0.5">${data.speaker.overall.level}</p>
+                    </div>
+                    <i class="fas fa-chalkboard-teacher text-3xl text-orange-200"></i>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-orange-600 to-orange-700 rounded-xl p-5 text-white shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-orange-100 text-xs font-medium">ด้านเนื้อหา/หลักสูตร</p>
+                        <p class="text-2xl font-bold mt-1">${data.content.overall.mean}</p>
+                        <p class="text-xs text-orange-100 mt-0.5">${data.content.overall.level}</p>
+                    </div>
+                    <i class="fas fa-book-open text-3xl text-orange-200"></i>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-amber-600 to-orange-600 rounded-xl p-5 text-white shadow-lg">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-amber-100 text-xs font-medium">ด้านสถานที่/เวลา/อาหาร</p>
+                        <p class="text-2xl font-bold mt-1">${data.venue.overall.mean}</p>
+                        <p class="text-xs text-amber-100 mt-0.5">${data.venue.overall.level}</p>
+                    </div>
+                    <i class="fas fa-map-marker-alt text-3xl text-amber-200"></i>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Tabs -->
+
+
+        <div class="dashboard-tabs">
+            <button class="dashboard-tab active" onclick="switchDashboardTab('speaker', this)">
+                <i class="fas fa-chalkboard-teacher mr-2"></i>ด้านวิทยากร
+            </button>
+            <button class="dashboard-tab" onclick="switchDashboardTab('content', this)">
+                <i class="fas fa-book-open mr-2"></i>ด้านเนื้อหา/หลักสูตร
+            </button>
+            <button class="dashboard-tab" onclick="switchDashboardTab('venue', this)">
+                <i class="fas fa-map-marker-alt mr-2"></i>ด้านสถานที่/เวลา/อาหาร
+            </button>
+            <button class="dashboard-tab" onclick="switchDashboardTab('demographics', this)">
+                <i class="fas fa-chart-pie mr-2"></i>ข้อมูลผู้เข้าร่วม
+            </button>
+            <button class="dashboard-tab" onclick="switchDashboardTab('feedback', this)">
+                <i class="fas fa-comments mr-2"></i>ข้อเสนอแนะ
+            </button>
+        </div>
+
+        <div class="dashboard-tab-select">
+            <select id="dashboardTabSelect" onchange="switchDashboardTab(this.value)" aria-label="เลือกหัวข้อสรุปผล">
+                <option value="speaker" selected>ด้านวิทยากร</option>
+                <option value="content">ด้านเนื้อหา/หลักสูตร</option>
+                <option value="venue">ด้านสถานที่/เวลา/อาหาร</option>
+                <option value="demographics">ข้อมูลผู้เข้าร่วม</option>
+                <option value="feedback">ข้อเสนอแนะ</option>
+            </select>
+        </div>
+
+        <!-- Tab Content -->
+        <div id="dashboardTabContent"></div>
+    `;
+
+    contentDiv.innerHTML = html;
+    switchDashboardTab('speaker');
+}
+
+function switchDashboardTab(tab, clickedElement) {
+    // Update active tab
+    document.querySelectorAll('.dashboard-tab').forEach(btn => {
+        btn.classList.remove('active');
+    });
+
+    // ใช้ clickedElement ถ้ามี ไม่งั้นหา element จาก tab name
+    if (clickedElement) {
+        clickedElement.classList.add('active');
+    } else {
+        // หา tab button จาก onclick attribute
+        const tabs = document.querySelectorAll('.dashboard-tab');
+        tabs.forEach(btn => {
+            if (btn.onclick && btn.onclick.toString().includes(`'${tab}'`)) {
+                btn.classList.add('active');
+            }
+        });
+    }
+
+    currentDashboardTab = tab;
+    const selectElement = document.getElementById('dashboardTabSelect');
+    if (selectElement && selectElement.value !== tab) {
+        selectElement.value = tab;
+    }
+
+    const contentDiv = document.getElementById('dashboardTabContent');
+
+    if (tab === 'speaker') {
+        renderCategoryTab(contentDiv, dashboardData.speaker, 'ด้านวิทยากร', [
+            'มีความรู้ ประสบการณ์ตรงกับหัวข้อที่บรรยาย',
+            'ลำดับเนื้อหาการบรรยายเข้าใจง่าย ต่อเนื่อง',
+            'มีเทคนิควิธีการฝึกอบรมที่น่าสนใจ เข้าใจง่ายก่อเกิดการเรียนรู้',
+            'เปิดโอกาสให้ผู้เข้ารับการอบรมซักถาม',
+            'ตอบคำถามตรงประเด็น เข้าใจง่าย',
+            'การใช้เอกสาร สื่อประกอบการบรรยายและอุปกรณ์ในการอบรมเหมาะสม'
+        ]);
+    } else if (tab === 'content') {
+        renderCategoryTab(contentDiv, dashboardData.content, 'ด้านเนื้อหาของโครงการ/หลักสูตรการอบรม', [
+            'เนื้อหาสาระที่ได้รับตรงกับความต้องการและความสนใจของท่าน',
+            'เนื้อหาของการอบรมเหมาะสมกับสถานการณ์การทำงานในปัจจุบัน',
+            'ก่อนเข้ารับการอบรมท่านมีความเข้าใจเรื่องนี้เพียงใด',
+            'หลังจากได้รับการอบรม ท่านมีความเข้าใจเพิ่มมากขึ้น',
+            'ความรู้ที่ได้รับสามารถนำไปใช้ให้เกิดประโยชน์ในการปฏิบัติงานได้',
+            'สามารถนำความรู้ไปเผยแพร่/ถ่ายทอดได้',
+            'ความพึงพอใจโดยรวมที่มีต่อการอบรม/สัมมนา'
+        ]);
+    } else if (tab === 'venue') {
+        renderCategoryTab(contentDiv, dashboardData.venue, 'ด้านสถานที่ / ระยะเวลา / อาหาร', [
+            'ความเหมาะสมของสถานที่ในการจัดอบรม',
+            'ความพร้อมของอุปกรณ์โสตทัศนูปกรณ์',
+            'ระยะเวลาที่ใช้ในการอบรม/สัมมนาในหัวข้อนี้',
+            'อาหาร/อาหารว่าง มีความเหมาะสม'
+        ]);
+    } else if (tab === 'demographics') {
+        renderDemographicsTab(contentDiv);
+    } else if (tab === 'feedback') {
+        renderFeedbackTab(contentDiv);
+    }
+}
+
+function renderCategoryTab(container, categoryData, title, labels) {
+    const results = categoryData.results;
+
+    // ใช้หลาย hue เฉพาะกราฟ เพื่อให้ระดับคะแนนแยกกันชัดเจน
+    const categoryChartColors = ['#dc2626', '#f97316', '#facc15', '#16a34a', '#2563eb'];
+
+    const html = `
+        <div class="bg-white rounded-xl p-6 shadow-lg border border-orange-200">
+            <h3 class="text-xl font-bold text-orange-600 mb-6">${title}</h3>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                ${Object.keys(results).map((key, index) => {
+                    const data = results[key];
+                    const chartId = `categoryChart_${key}`;
+                    const total = data.total || 1;
+
+                    return `
+                        <div class="bg-orange-50 rounded-xl p-5 border border-orange-200">
+                            <div class="flex items-start justify-between mb-4">
+                                <h4 class="font-bold text-gray-900 flex-1">${index + 1}. ${labels[index]}</h4>
+                                <div class="text-right ml-3 flex-shrink-0">
+                                    <span class="text-2xl font-bold text-orange-600">${data.mean}</span>
+                                    <span class="block text-sm font-semibold text-amber-700">(${data.level})</span>
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-center">
+                                <div class="relative h-48 w-48 mx-auto mb-4">
+                                    <canvas id="${chartId}"></canvas>
+                                </div>
+                                <div class="w-full flex flex-wrap justify-center gap-2">
+                                    ${data.counts.map((count, i) => {
+                                        const percentage = ((count / total) * 100).toFixed(1);
+                                        return `
+                                            <div class="flex items-center gap-1.5 bg-white rounded-full px-3 py-1.5 text-xs shadow-sm border border-gray-100">
+                                                <span class="inline-flex w-2.5 h-2.5 rounded-full" style="background: ${categoryChartColors[i]};"></span>
+                                                <span class="text-orange-800 font-semibold">ระดับ ${i + 1}:</span>
+                                                <span class="text-orange-900 font-bold">${count} (${percentage}%)</span>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        </div>
+    `;
+    container.innerHTML = html;
+
+    requestAnimationFrame(() => {
+        Object.keys(results).forEach((key) => {
+            const data = results[key];
+            const chartId = `categoryChart_${key}`;
+            
+            if (dashboardCharts[chartId]) {
+                dashboardCharts[chartId].destroy();
+                delete dashboardCharts[chartId];
+            }
+
+            const canvas = document.getElementById(chartId);
+            if (!canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            const chartLabels = ['ระดับ 1', 'ระดับ 2', 'ระดับ 3', 'ระดับ 4', 'ระดับ 5'];
+            const chartValues = data.counts;
+            const total = data.total || 1;
+
+            dashboardCharts[chartId] = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        data: chartValues,
+                        backgroundColor: categoryChartColors,
+                        borderColor: '#fff',
+                        borderWidth: 2,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '55%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(31, 41, 55, 0.9)',
+                            padding: 10,
+                            titleFont: { family: 'Noto Sans Thai, sans-serif', size: 12, weight: '600' },
+                            bodyFont: { family: 'Noto Sans Thai, sans-serif', size: 11 },
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.parsed;
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                    return `${context.label}: ${value} คน (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateRotate: true,
+                        duration: 600
+                    }
+                }
+            });
+        });
+    });
+}
+
+function renderDemographicsTab(container) {
+    const chartDefinitions = [
+        {
+            id: 'genderChart',
+            title: 'แบ่งตามเพศ',
+            data: dashboardData.genderDistribution || {},
+            colors: ['#2563eb', '#ec4899', '#16a34a', '#f97316', '#7c3aed', '#0891b2']
+        },
+        {
+            id: 'positionChart',
+            title: 'แบ่งตามระดับชั้น',
+            data: dashboardData.positionDistribution || {},
+            colors: ['#dc2626', '#f97316', '#eab308', '#16a34a', '#2563eb', '#7c3aed', '#0891b2']
+        }
+    ];
+
+    chartDefinitions.forEach(def => {
+        def.entries = Object.entries(def.data || {})
+            .map(([label, count]) => ({
+                label: label && String(label).trim() !== '' ? label : 'ไม่ระบุ',
+                count: Number(count) || 0
+            }))
+            .filter(item => item.count > 0);
+        def.total = def.entries.reduce((sum, item) => sum + item.count, 0);
+    });
+
+    const html = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            ${chartDefinitions.map(def => {
+                if (def.total === 0) {
+                    return `
+                        <div class="bg-white rounded-xl p-6 shadow-lg border border-orange-200">
+                            <h3 class="text-xl font-bold text-orange-600 mb-6">${def.title}</h3>
+                            <p class="text-orange-600 font-semibold text-center py-16">
+                                <i class="fas fa-info-circle mr-2 text-orange-500"></i>ยังไม่มีข้อมูล
+                            </p>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="bg-white rounded-xl p-6 shadow-lg border border-orange-200">
+                        <h3 class="text-xl font-bold text-orange-600 mb-6">${def.title}</h3>
+                        <div class="relative h-64">
+                            <canvas id="${def.id}"></canvas>
+                        </div>
+                        <div class="mt-4 flex flex-wrap justify-center gap-2">
+                            ${def.entries.map((entry, index) => {
+                                const percentage = ((entry.count / def.total) * 100).toFixed(1);
+                                const color = def.colors[index % def.colors.length];
+                                return `
+                                    <div class="flex items-center gap-1.5 bg-white rounded-full px-3 py-1.5 text-xs shadow-sm border border-gray-100">
+                                        <span class="inline-flex w-2.5 h-2.5 rounded-full" style="background: ${color};"></span>
+                                        <span class="text-orange-800 font-semibold">${entry.label}:</span>
+                                        <span class="text-orange-900 font-bold">${entry.count} (${percentage}%)</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+    `;
+
+    container.innerHTML = html;
+
+    requestAnimationFrame(() => {
+        chartDefinitions.forEach(def => {
+            if (dashboardCharts[def.id]) {
+                dashboardCharts[def.id].destroy();
+                delete dashboardCharts[def.id];
+            }
+
+            if (def.total === 0) {
+                return;
+            }
+
+            const canvas = document.getElementById(def.id);
+            if (!canvas) {
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            const labels = def.entries.map(entry => entry.label);
+            const values = def.entries.map(entry => entry.count);
+            const colors = def.entries.map((_, index) => def.colors[index % def.colors.length]);
+            const total = def.total;
+
+            dashboardCharts[def.id] = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: colors,
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '58%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(31, 41, 55, 0.9)',
+                            padding: 12,
+                            titleFont: {
+                                family: 'Noto Sans Thai, sans-serif',
+                                size: 13,
+                                weight: '600'
+                            },
+                            bodyFont: {
+                                family: 'Noto Sans Thai, sans-serif',
+                                size: 12
+                            },
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.parsed;
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                    return `${context.label}: ${value} คน (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateRotate: true,
+                        duration: 800
+                    }
+                }
+            });
+        });
+    });
+}
+
+function renderFeedbackTab(container) {
+    const suggestions = dashboardData.suggestions || [];
+
+    const html = `
+        <div class="bg-white rounded-xl p-6 shadow-lg border border-orange-200">
+            <h3 class="text-xl font-bold text-orange-600 mb-6">ข้อเสนอแนะ (${suggestions.length})</h3>
+            <div class="space-y-4 max-h-[600px] overflow-y-auto">
+                ${suggestions.length > 0 ? suggestions.map((sug, index) => `
+                    <div class="bg-gradient-to-r from-orange-50 to-amber-50 border-l-4 border-orange-500 p-4 rounded-r-lg">
+                        <p class="text-orange-950 font-medium">${index + 1}. ${sug.text}</p>
+                    </div>
+                `).join('') : '<p class="text-orange-600 font-semibold text-center py-8">ยังไม่มีข้อเสนอแนะ</p>'}
+            </div>
+        </div>
+    `;
+    container.innerHTML = html;
+}
+
+// Loading overlay functions
+function showLoading(title = 'กำลังประมวลผล', text = 'กรุณารอสักครู่...') {
+    const overlay = document.getElementById('loadingOverlay');
+    const titleElem = document.getElementById('loadingTitle');
+    const textElem = document.getElementById('loadingText');
+
+    titleElem.textContent = title;
+    textElem.textContent = text;
+    overlay.classList.remove('hidden');
+}
+
+function hideLoading() {
+    document.getElementById('loadingOverlay').classList.add('hidden');
+}
+
+// Toast notification function
+function showToast(type, message) {
+    const toast = document.getElementById('toast');
+    const toastMessage = document.getElementById('toastMessage');
+    const toastIcon = document.getElementById('toastIcon');
+    const toastBorder = toast.querySelector('.border-l-4');
+
+    toastMessage.textContent = message;
+
+    if (type === 'success') {
+        toastIcon.innerHTML = '<i class="fas fa-check-circle text-amber-500 text-xl"></i>';
+        toastBorder.classList.remove('border-red-500', 'border-yellow-500', 'border-orange-500');
+        toastBorder.classList.add('border-orange-500');
+    } else if (type === 'error') {
+        toastIcon.innerHTML = '<i class="fas fa-times-circle text-red-500 text-xl"></i>';
+        toastBorder.classList.remove('border-amber-500', 'border-yellow-500', 'border-orange-500');
+        toastBorder.classList.add('border-red-500');
+    } else if (type === 'warning') {
+        toastIcon.innerHTML = '<i class="fas fa-exclamation-triangle text-yellow-500 text-xl"></i>';
+        toastBorder.classList.remove('border-amber-500', 'border-red-500', 'border-orange-500');
+        toastBorder.classList.add('border-yellow-500');
+    } else {
+        toastIcon.innerHTML = '<i class="fas fa-info-circle text-orange-500 text-xl"></i>';
+        toastBorder.classList.remove('border-amber-500', 'border-red-500', 'border-yellow-500');
+        toastBorder.classList.add('border-orange-500');
+    }
+
+    toast.classList.remove('translate-y-full', 'opacity-0');
+    toast.classList.add('translate-y-0', 'opacity-100');
+
+    setTimeout(() => {
+        hideToast();
+    }, 5000);
+}
+
+function hideToast() {
+    const toast = document.getElementById('toast');
+    toast.classList.remove('translate-y-0', 'opacity-100');
+    toast.classList.add('translate-y-full', 'opacity-0');
+}
+
+// Admin Tools Functions
+async function runProcessMissingCertificates() {
+    if (!confirm('คุณต้องการตรวจสอบและสร้างเกียรติบัตรที่ตกหล่นหรือไม่?\n\nกระบวนการนี้อาจใช้เวลานาน กรุณารอจนกว่าจะเสร็จสิ้น')) {
+        return;
+    }
+
+    showLoading('กำลังตรวจสอบและสร้างเกียรติบัตร', 'กรุณารอสักครู่... กระบวนการนี้อาจใช้เวลาหลายนาที');
+
+    try {
+        const result = await callGoogleScript('processMissingCertificates', {});
+        hideLoading();
+
+        if (result.success) {
+            showToast('success', result.message);
+            console.log('✅ ผลการประมวลผล:', result);
+            
+            // แสดงรายละเอียดเพิ่มเติมถ้ามี error
+            if (result.errors > 0 && result.errorDetails) {
+                console.log('❌ รายการที่เกิดข้อผิดพลาด:', result.errorDetails);
+            }
+
+            // Reload dashboard to show updated data
+            if (currentSection === 'dashboard') {
+                loadDashboard();
+            }
+        } else {
+            showToast('error', 'เกิดข้อผิดพลาด: ' + result.message);
+        }
+    } catch (error) {
+        hideLoading();
+        console.error('❌ Error:', error);
+        showToast('error', 'เกิดข้อผิดพลาด: ' + error.message);
+    }
+}
+
+async function runResendFailedEmails() {
+    if (!confirm('คุณต้องการส่งอีเมล์ซ้ำสำหรับรายการที่ส่งไม่สำเร็จหรือไม่?')) {
+        return;
+    }
+
+    showLoading('กำลังส่งอีเมล์ซ้ำ', 'กรุณารอสักครู่...');
+
+    try {
+        const result = await callGoogleScript('resendFailedEmails', {});
+        hideLoading();
+
+        if (result.success) {
+            showToast('success', result.message);
+            console.log('✅ ผลการส่งอีเมล์:', result);
+            
+            // แสดงรายละเอียดเพิ่มเติมถ้ามี error
+            if (result.errors > 0 && result.errorDetails) {
+                console.log('❌ รายการที่เกิดข้อผิดพลาด:', result.errorDetails);
+            }
+
+            // Reload dashboard to show updated data
+            if (currentSection === 'dashboard') {
+                loadDashboard();
+            }
+        } else {
+            showToast('error', 'เกิดข้อผิดพลาด: ' + result.message);
+        }
+    } catch (error) {
+        hideLoading();
+        console.error('❌ Error:', error);
+        showToast('error', 'เกิดข้อผิดพลาด: ' + error.message);
+    }
+}
+
+</script>
