@@ -18,7 +18,9 @@
 
 ```text
 code.gs           Apps Script ฝั่ง server, Sheets, Drive, Email, Certificate
-index.html        โครงหน้าเว็บและฟอร์มหลัก
+appscript-index.html
+                  โครงหน้าเว็บและฟอร์มหลักสำหรับนำไปใช้เป็น index.html ใน Apps Script
+index.html        หน้า wrapper/landing เดิมของ repo สำหรับ embed Web App
 css.html          สไตล์ UI, theme, responsive, skeleton loading
 javascript.html   logic ฝั่ง client, navigation, validation, dashboard, search
 *.docx            เอกสารต้นทางคำถามแบบประเมิน
@@ -45,7 +47,11 @@ README.md         เอกสารโปรเจค
    - `index.html`
    - `css.html`
    - `javascript.html`
-3. คัดลอกโค้ดจาก repo ไปใส่ไฟล์ชื่อเดียวกัน
+3. คัดลอกโค้ดจาก repo ไปใส่ไฟล์ Apps Script
+   - `code.gs` ไปที่ `code.gs`
+   - `appscript-index.html` ไปที่ไฟล์ `index.html` ใน Apps Script editor
+   - `css.html` ไปที่ `css.html`
+   - `javascript.html` ไปที่ `javascript.html`
 4. แก้ค่าที่ `CONFIG` ใน `code.gs`
 
 ```js
@@ -99,7 +105,7 @@ const CONFIG = {
 - ต้องตั้ง permission ของไฟล์ template, logo และ folder ให้ Apps Script เข้าถึงได้
 - ถ้าใช้โลโก้จาก Google Drive ควรเปิดสิทธิ์ให้แสดงผลผ่าน URL ได้
 - ควรทดสอบการสร้างเกียรติบัตรและการส่งอีเมล์ด้วยข้อมูลตัวอย่างก่อนเปิดใช้งานจริง
-- หากเปลี่ยนจำนวนข้อคำถาม ต้องปรับทั้ง schema ใน `code.gs`, form ใน `index.html` และ dashboard ใน `javascript.html`
+- หากเปลี่ยนจำนวนข้อคำถาม ต้องปรับทั้ง schema ใน `code.gs`, form ใน `appscript-index.html` และ dashboard ใน `javascript.html`
 
 ## ผู้พัฒนา
 
